@@ -497,10 +497,13 @@ void macos_sapp_run(const sapp_desc* desc) {
         NSOpenGLPFAAlphaSize, 8,
         NSOpenGLPFADepthSize, 24,
         NSOpenGLPFAStencilSize, 8,
-        NSOpenGLPFASampleBuffers, (uint32_t)(_desc.sample_count > 1 ? 1 : 0),
-        NSOpenGLPFASamples, (uint32_t)(_desc.sample_count > 1 ? _desc.sample_count : 0),
-        0
+        0, 0, 0, 0, 0
     };
+    if (_desc.sample_count > 1) {
+        attrs[11] = NSOpenGLPFASampleBuffers; attrs[12] = 1;
+        attrs[13] = NSOpenGLPFASamples;
+        attrs[14] = (uint32_t)_desc.sample_count;
+    }
     id pf_alloc = MSG0(objc_class("NSOpenGLPixelFormat"), "alloc");
     id pixel_format = ((msg_id_ptr_t)objc_msgSend_fn)(
         pf_alloc, objc_sel("initWithAttributes:"), attrs);
