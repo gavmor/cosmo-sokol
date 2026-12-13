@@ -88,7 +88,10 @@ int objc_init(void) {
     /* objc_msgSend_stret is only needed on x86_64 for struct returns */
     objc_msgSend_stret_fn = (objc_msgSend_stret_t)cosmo_dltramp(
         cosmo_dlsym(libobjc, "objc_msgSend_stret"));
-    /* Note: arm64 doesn't use stret, but we keep the pointer for compatibility */
+    if (!objc_msgSend_stret_fn) {
+        /* arm64 returns structs in registers: plain objc_msgSend. */
+        objc_msgSend_stret_fn = (objc_msgSend_stret_t)objc_msgSend_fn;
+    }
 
     initialized = true;
     return 0;
