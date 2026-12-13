@@ -27,7 +27,7 @@ jobs:
       - name: macOS smoke
         run: |
           chmod +x cosmo-sokol
-          COSMO_SOKOL_FRAMES=60 timeout 60 sh -c ./cosmo-sokol
+          COSMO_SOKOL_FRAMES=60 perl -e 'alarm 60; exec @ARGV' sh -c ./cosmo-sokol
   smoke-windows:
     needs: build
     runs-on: windows-latest
