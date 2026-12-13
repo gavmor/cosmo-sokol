@@ -538,6 +538,7 @@ void macos_sapp_run(const sapp_desc* desc) {
         222 /* NSOpenGLContextParameterSwapInterval */);
 
     _valid = true;
+    fprintf(stderr, "cosmo-sokol macos: window up %dx%d\n", _width, _height);
     update_size(false);
 
     if (_desc.init_userdata_cb) _desc.init_userdata_cb(_desc.user_data);
@@ -576,6 +577,9 @@ void macos_sapp_run(const sapp_desc* desc) {
         else if (_desc.frame_cb) _desc.frame_cb();
         MSGV(_glctx, "flushBuffer");
         _frame_count++;
+        if (_frame_count % 20 == 0)
+            fprintf(stderr, "cosmo-sokol macos: frame %llu\n",
+                    (unsigned long long)_frame_count);
         MSGV(frame_pool, "drain");
     }
 
