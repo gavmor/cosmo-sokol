@@ -241,8 +241,8 @@ static void dispatch_event(id nsev) {
 
     if ((type == NSEventTypeLeftMouseDown || type == NSEventTypeLeftMouseUp ||
          type == NSEventTypeRightMouseDown || type == NSEventTypeRightMouseUp) &&
-        (loc.x < 0 || loc.y < 0 || loc.x > bounds.size.width ||
-         loc.y > bounds.size.height)) {
+        loc.y > bounds.size.height &&
+        loc.x >= 0 && loc.x <= bounds.size.width) {
         /* Titlebar / window controls: AppKit must see these. */
         MSG(msg_void_id_t)(_app, objc_sel("sendEvent:"), nsev);
         return;
@@ -551,7 +551,8 @@ void macos_sapp_run(const sapp_desc* desc) {
     while (!_quit) {
         id frame_pool = objc_alloc_init("NSAutoreleasePool");
         id nsev;
-        while ((nsev = MSG(msg_next_event_t)(
+        int pumped = 0;
+        while (pumped++ < 1000 && (nsev = MSG(msg_next_event_t)(
                     _app, objc_sel("nextEventMatchingMask:untilDate:inMode:dequeue:"),
                     UINT64_MAX, distant_past, runloop_mode, 1)) != NULL) {
             dispatch_event(nsev);
