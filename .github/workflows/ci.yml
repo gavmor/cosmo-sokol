@@ -39,7 +39,7 @@ jobs:
         run: |
           Invoke-WebRequest https://github.com/pal1000/mesa-dist-win/releases/download/24.3.4/mesa3d-24.3.4-release-msvc.7z -OutFile mesa.7z
           7z x mesa.7z -omesa | Out-Null
-          Copy-Item mesa\x64\opengl32.dll, mesa\x64\libgallium_wgl.dll .
+          Copy-Item mesa\x64\*.dll .
       - name: Windows smoke
         shell: pwsh
         run: |
