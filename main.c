@@ -15,6 +15,8 @@
 #define SOKOL_IMGUI_IMPL
 #include "util/sokol_imgui.h"
 #include <cosmo.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <nvapi.h>
 #include "win32_tweaks.h"
 
@@ -52,6 +54,17 @@ void init(void) {
 }
 
 void frame(void) {
+    /* Headless smoke tests (CI): COSMO_SOKOL_FRAMES=N quits after N frames. */
+    static long frame_limit = -1;
+    static long frame_count = 0;
+    if (frame_limit < 0) {
+        const char* env = getenv("COSMO_SOKOL_FRAMES");
+        frame_limit = env ? atol(env) : 0;
+    }
+    if (frame_limit > 0 && ++frame_count >= frame_limit) {
+        printf("cosmo-sokol: %ld frames\n", frame_count);
+        sapp_request_quit();
+    }
     const int width = sapp_width();
     const int height = sapp_height();
     simgui_new_frame(&(simgui_frame_desc_t){

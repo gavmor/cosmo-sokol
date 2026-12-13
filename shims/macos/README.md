@@ -2,8 +2,8 @@
 
 ## Current Status
 
-The macOS backend is currently a **stub implementation** that compiles but does not 
-provide actual functionality. When run on macOS, it will print an error message.
+The macOS backend is implemented in `shims/sokol/sokol_macos.c` (NSApplication/NSWindow/
+NSOpenGLView via this runtime wrapper) with sokol_gfx in `shims/sokol/sokol_macos_gfx.c`.
 
 ## Challenge
 

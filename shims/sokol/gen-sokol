@@ -207,9 +207,9 @@ SOKOL_FUNCTIONS = [
 # - check: Cosmopolitan runtime check function
 # - enabled: Whether this platform is fully implemented
 PLATFORMS = [
-    {"name": "linux", "check": "IsLinux", "enabled": True},
-    {"name": "windows", "check": "IsWindows", "enabled": True},
-    {"name": "macos", "check": "IsXnu", "enabled": True},
+    {"name": "linux", "check": "IsLinux() || IsFreebsd() || IsOpenbsd() || IsNetbsd()", "enabled": True},  # BSDs use the X11 backend
+    {"name": "windows", "check": "IsWindows()", "enabled": True},
+    {"name": "macos", "check": "IsXnu()", "enabled": True},
 ]
 
 def main():
@@ -262,7 +262,7 @@ def main():
                     continue
                 platform_name = make_platform_name(name, platform["name"])
                 check = platform["check"]
-                f.write(f"    if ({check}()) {{\n")
+                f.write(f"    if ({check}) {{\n")
                 if return_type == "void":
                     f.write(f"        {platform_name}({forward_list(args)});\n")
                     f.write( "        return;\n")

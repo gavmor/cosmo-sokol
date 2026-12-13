@@ -6,8 +6,7 @@ A **reusable foundation** for cosmopolitan GUI applications:
 
 - **sokol** → cross-platform window/events/graphics
 - **Nuklear** → immediate-mode UI (pure C, single header)
-- **cosmocc** → single APE binary that runs on Linux and Windows (the macOS backend is still a stub:
-  the binary starts there, prints a message and exits; see the README's Platform Support table)
+- **cosmocc** → single APE binary that runs on Linux, Windows and macOS (BSDs dispatch to the X11 backend)
 
 ## For Projects Using This
 

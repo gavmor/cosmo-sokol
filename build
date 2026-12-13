@@ -20,9 +20,8 @@ LINUX_FLAGS="${FLAGS} -Ishims/linux"
 
 WIN32_FLAGS="${FLAGS} -Ishims/win32 -I ${COSMO_HOME}/include/libc/nt"
 
-# macOS flags - uses stub implementation for now
-# Future: -Ishims/macos for Cocoa/Metal shims
-MACOS_FLAGS="${FLAGS}"
+# macOS: Cocoa/OpenGL via Objective-C runtime (shims/macos), GL headers from shims/linux
+MACOS_FLAGS="${FLAGS} -Ishims/macos -Ishims/linux"
 
 mkdir -p .build
 mkdir -p bin
@@ -36,6 +35,8 @@ compile() {
 compile shims/sokol/sokol_windows.c ${WIN32_FLAGS}
 compile shims/sokol/sokol_linux.c ${LINUX_FLAGS}
 compile shims/sokol/sokol_macos.c ${MACOS_FLAGS}
+compile shims/sokol/sokol_macos_gfx.c ${MACOS_FLAGS}
+compile shims/macos/objc_runtime.c ${MACOS_FLAGS}
 
 # Shared sokol code
 compile shims/sokol/sokol_shared.c ${FLAGS}

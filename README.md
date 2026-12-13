@@ -2,7 +2,7 @@
 
 Sample sokol+dearimgui application compiled with [cosmopolitan toolchain](https://github.com/jart/cosmopolitan/).
 
-**This fork adds macOS support structure for tri-platform builds (Linux + Windows + macOS).**
+**This fork adds a real macOS backend (Cocoa/OpenGL via the Objective-C runtime) and BSD dispatch to the X11 backend.**
 
 ## Build instruction
 
@@ -18,7 +18,7 @@ To run on Linux you need `libX11.so.6`, `libXi.so.6`, `libXcursor.so.1` and `lib
 
 ## Testing
 
-There is no hosted CI. Before merging, on a real machine:
+CI builds the demo and smoke-tests it for 60 frames on Linux (Xvfb), macOS and Windows runners. Before merging, also on a real machine:
 
 1. Build both demos: `./build` (Dear ImGui) and `./build-nk` (Nuklear).
 2. Run the Objective-C runtime wrapper test:
@@ -37,7 +37,8 @@ There is no hosted CI. Before merging, on a real machine:
 |----------|--------|------------------|
 | Linux | ✅ Full | OpenGL via dlopen(libGL.so) |
 | Windows | ✅ Full | OpenGL via WGL |
-| macOS | 🚧 Stub | Planned: Metal or OpenGL via objc_msgSend |
+| macOS | ✅ Full | OpenGL via NSOpenGLContext + objc_msgSend |
+| FreeBSD/OpenBSD/NetBSD | 🚧 X11 backend | OpenGL via dlopen(libGL.so) |
 
 ## How it works
 

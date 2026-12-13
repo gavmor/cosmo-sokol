@@ -1,6 +1,7 @@
 #include <GL/gl.h>
 #include <stddef.h>
 #include <dlfcn.h>
+#include <cosmo.h>
 #pragma GCC diagnostic ignored "-Warray-parameter"
 
 static void* libgl = NULL;
@@ -778,8 +779,16 @@ static void (*proc_glWindowPos3sv)(const GLshort * v) = NULL;
 
 static void load_gl_shims(void) {
     // Try versioned library first (runtime), then unversioned (dev symlink)
-    libgl = cosmo_dlopen("libGL.so.1", RTLD_NOW | RTLD_GLOBAL);
-    if (!libgl) libgl = cosmo_dlopen("libGL.so", RTLD_NOW | RTLD_GLOBAL);
+    if (IsXnu()) {
+        libgl = cosmo_dlopen("/System/Library/Frameworks/OpenGL.framework/OpenGL",
+                             RTLD_NOW | RTLD_GLOBAL);
+    } else {
+        libgl = cosmo_dlopen("libGL.so.1", RTLD_NOW | RTLD_GLOBAL);
+        if (!libgl) libgl = cosmo_dlopen("libGL.so", RTLD_NOW | RTLD_GLOBAL);
+        /* BSDs keep X11/GL outside the default loader path. */
+        if (!libgl) libgl = cosmo_dlopen("/usr/local/lib/libGL.so", RTLD_NOW | RTLD_GLOBAL);
+        if (!libgl) libgl = cosmo_dlopen("/usr/X11R6/lib/libGL.so", RTLD_NOW | RTLD_GLOBAL);
+    }
     proc_glAccum = cosmo_dltramp(cosmo_dlsym(libgl, "glAccum"));
     proc_glActiveTexture = cosmo_dltramp(cosmo_dlsym(libgl, "glActiveTexture"));
     proc_glAlphaFunc = cosmo_dltramp(cosmo_dlsym(libgl, "glAlphaFunc"));

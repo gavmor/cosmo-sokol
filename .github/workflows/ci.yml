@@ -1,0 +1,43 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - name: Fetch cosmocc
+        run: |
+          curl -fsSL -o /tmp/cosmocc.zip https://cosmo.zip/pub/cosmocc/cosmocc-4.0.2.zip
+          mkdir -p "$HOME/cosmocc" && cd "$HOME/cosmocc" && unzip -q /tmp/cosmocc.zip
+          echo "$HOME/cosmocc/bin" >> "$GITHUB_PATH"
+      - run: ./build
+      - name: Linux smoke (Xvfb)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri
+          COSMO_SOKOL_FRAMES=60 timeout 60 xvfb-run -a -s "-screen 0 1280x800x24" ./bin/cosmo-sokol
+      - uses: actions/upload-artifact@v4
+        with: { name: cosmo-sokol, path: bin/cosmo-sokol }
+  smoke-macos:
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: cosmo-sokol }
+      - name: macOS smoke
+        run: |
+          chmod +x cosmo-sokol
+          COSMO_SOKOL_FRAMES=60 timeout 60 sh -c ./cosmo-sokol
+  smoke-windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: cosmo-sokol }
+      - name: Windows smoke
+        shell: pwsh
+        run: |
+          $env:COSMO_SOKOL_FRAMES = "60"
+          $p = Start-Process -FilePath .\cosmo-sokol -PassThru -NoNewWindow
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "timed out" }
+          if ($p.ExitCode -ne 0) { throw "exit $($p.ExitCode)" }

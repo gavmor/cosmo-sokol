@@ -33,6 +33,8 @@ compile() {
 compile shims/sokol/sokol_windows.c ${WIN32_FLAGS}
 compile shims/sokol/sokol_linux.c ${LINUX_FLAGS}
 compile shims/sokol/sokol_macos.c ${MACOS_FLAGS}
+compile shims/sokol/sokol_macos_gfx.c ${MACOS_FLAGS}
+compile shims/macos/objc_runtime.c ${MACOS_FLAGS}
 
 # Shared sokol code
 compile shims/sokol/sokol_shared.c ${FLAGS}
