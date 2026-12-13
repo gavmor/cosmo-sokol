@@ -21,7 +21,7 @@ jobs:
   smoke-macos:
     needs: build
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 4
     steps:
       - uses: actions/download-artifact@v4
         with: { name: cosmo-sokol }
@@ -32,7 +32,7 @@ jobs:
   smoke-windows:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 4
     steps:
       - uses: actions/download-artifact@v4
         with: { name: cosmo-sokol }

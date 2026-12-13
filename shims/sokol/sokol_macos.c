@@ -541,9 +541,11 @@ void macos_sapp_run(const sapp_desc* desc) {
     fprintf(stderr, "cosmo-sokol macos: window up %dx%d\n", _width, _height);
     update_size(false);
 
+    fprintf(stderr, "cosmo-sokol macos: init cb\n");
     if (_desc.init_userdata_cb) _desc.init_userdata_cb(_desc.user_data);
     else if (_desc.init_cb) _desc.init_cb();
 
+    fprintf(stderr, "cosmo-sokol macos: entering loop\n");
     id distant_past = MSG0(objc_class("NSDate"), "distantPast");
     id runloop_mode = objc_nsstring("kCFRunLoopDefaultMode");
     double last = now_seconds();
@@ -559,6 +561,7 @@ void macos_sapp_run(const sapp_desc* desc) {
                 fprintf(stderr, "cosmo-sokol macos: event %d\n", pumped);
             dispatch_event(nsev);
         }
+        if (_frame_count < 3) fprintf(stderr, "cosmo-sokol macos: pumped, sizing\n");
         update_size(true);
 
         if (_quit_requested) {
