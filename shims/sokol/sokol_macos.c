@@ -538,14 +538,9 @@ void macos_sapp_run(const sapp_desc* desc) {
         222 /* NSOpenGLContextParameterSwapInterval */);
 
     _valid = true;
-    fprintf(stderr, "cosmo-sokol macos: window up %dx%d\n", _width, _height);
     update_size(false);
-
-    fprintf(stderr, "cosmo-sokol macos: init cb\n");
     if (_desc.init_userdata_cb) _desc.init_userdata_cb(_desc.user_data);
     else if (_desc.init_cb) _desc.init_cb();
-
-    fprintf(stderr, "cosmo-sokol macos: entering loop\n");
     id distant_past = MSG0(objc_class("NSDate"), "distantPast");
     id runloop_mode = objc_nsstring("kCFRunLoopDefaultMode");
     double last = now_seconds();
@@ -557,11 +552,9 @@ void macos_sapp_run(const sapp_desc* desc) {
         while (pumped++ < 1000 && (nsev = MSG(msg_next_event_t)(
                     _app, objc_sel("nextEventMatchingMask:untilDate:inMode:dequeue:"),
                     UINT64_MAX, distant_past, runloop_mode, 1)) != NULL) {
-            if (_frame_count < 3)
-                fprintf(stderr, "cosmo-sokol macos: event %d\n", pumped);
             dispatch_event(nsev);
         }
-        if (_frame_count < 3) fprintf(stderr, "cosmo-sokol macos: pumped, sizing\n");
+        if (_frame_count < 3)
         update_size(true);
 
         if (_quit_requested) {
@@ -584,8 +577,6 @@ void macos_sapp_run(const sapp_desc* desc) {
         MSGV(_glctx, "flushBuffer");
         _frame_count++;
         if (_frame_count <= 3 || _frame_count % 20 == 0)
-            fprintf(stderr, "cosmo-sokol macos: frame %llu\n",
-                    (unsigned long long)_frame_count);
         MSGV(frame_pool, "drain");
     }
 
