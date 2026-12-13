@@ -44,6 +44,7 @@ jobs:
         shell: pwsh
         run: |
           $env:COSMO_SOKOL_FRAMES = "60"
+          $env:GALLIUM_DRIVER = "llvmpipe"
           $p = Start-Process -FilePath .\cosmo-sokol -PassThru -NoNewWindow
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "timed out" }
           if ($p.ExitCode -ne 0) { throw "exit $($p.ExitCode)" }
