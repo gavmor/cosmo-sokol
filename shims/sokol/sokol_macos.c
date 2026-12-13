@@ -55,6 +55,11 @@ typedef void (*msg_set_values_t)(id, SEL, const int32_t*, int64_t);
 typedef BOOL (*msg_bool_id_id_t)(id, SEL, id, id);
 
 #define MSG(type) ((type)objc_msgSend_fn)
+/* x86_64 needs objc_msgSend_stret for >16-byte struct returns (NSRect)
+   and objc_msgSend_fpret for floating-point returns; on arm64 the
+   runtime wrapper aliases both to objc_msgSend. */
+#define MSG_STRET(type) ((type)objc_msgSend_stret_fn)
+#define MSG_FPRET(type) ((type)objc_msgSend_fpret_fn)
 #define MSG0(obj, sel)      MSG(msg_id_t)((id)(obj), objc_sel(sel))
 #define MSGV(obj, sel)      MSG(msg_void_t)((id)(obj), objc_sel(sel))
 
@@ -68,6 +73,10 @@ static double _frame_duration = 0.0;
 static int _width = 800, _height = 600;          /* framebuffer pixels */
 static float _dpi_scale = 1.0f;
 static float _mouse_x = 0, _mouse_y = 0;
+static bool _mouse_shown = true;
+static bool _mouse_locked = false;
+static sapp_mouse_cursor _cursor = SAPP_MOUSECURSOR_DEFAULT;
+static uint64_t _prev_modifier_flags = 0;
 static id _app = NULL, _window = NULL, _view = NULL, _glctx = NULL;
 static char _clipboard[8192];
 
@@ -127,8 +136,7 @@ static sapp_keycode translate_key(unsigned short kc) {
         case 0x3C: return SAPP_KEYCODE_RIGHT_SHIFT;
         case 0x3D: return SAPP_KEYCODE_RIGHT_ALT;
         case 0x3E: return SAPP_KEYCODE_RIGHT_CONTROL;
-        case 0x3F: return SAPP_KEYCODE_F17;
-        case 0x40: return SAPP_KEYCODE_F18; case 0x41: return SAPP_KEYCODE_KP_DECIMAL;
+        case 0x40: return SAPP_KEYCODE_F17; case 0x41: return SAPP_KEYCODE_KP_DECIMAL;
         case 0x43: return SAPP_KEYCODE_KP_MULTIPLY;
         case 0x45: return SAPP_KEYCODE_KP_ADD;
         case 0x47: return SAPP_KEYCODE_NUM_LOCK;
@@ -187,8 +195,8 @@ static BOOL window_should_close(id self, SEL sel, id sender) {
 }
 
 static void update_size(bool emit_event) {
-    NSRect bounds = MSG(msg_rect_t)(_view, objc_sel("bounds"));
-    double scale = _desc.high_dpi ? MSG(msg_double_t)(_window, objc_sel("backingScaleFactor")) : 1.0;
+    NSRect bounds = MSG_STRET(msg_rect_t)(_view, objc_sel("bounds"));
+    double scale = _desc.high_dpi ? MSG_FPRET(msg_double_t)(_window, objc_sel("backingScaleFactor")) : 1.0;
     if (scale <= 0) scale = 1.0;
     _dpi_scale = (float)scale;
     int w = (int)(bounds.size.width * scale);
@@ -224,13 +232,21 @@ static void dispatch_event(id nsev) {
     ev.modifiers = modifiers_from_flags(flags);
 
     NSPoint loc = MSG(msg_point_t)(nsev, objc_sel("locationInWindow"));
-    NSRect bounds = MSG(msg_rect_t)(_view, objc_sel("bounds"));
+    NSRect bounds = MSG_STRET(msg_rect_t)(_view, objc_sel("bounds"));
     float new_x = (float)(loc.x * _dpi_scale);
     float new_y = (float)((bounds.size.height - loc.y) * _dpi_scale);
     ev.mouse_dx = new_x - _mouse_x;
     ev.mouse_dy = new_y - _mouse_y;
     _mouse_x = new_x; _mouse_y = new_y;
 
+    if ((type == NSEventTypeLeftMouseDown || type == NSEventTypeLeftMouseUp ||
+         type == NSEventTypeRightMouseDown || type == NSEventTypeRightMouseUp) &&
+        (loc.x < 0 || loc.y < 0 || loc.x > bounds.size.width ||
+         loc.y > bounds.size.height)) {
+        /* Titlebar / window controls: AppKit must see these. */
+        MSG(msg_void_id_t)(_app, objc_sel("sendEvent:"), nsev);
+        return;
+    }
     switch (type) {
         case NSEventTypeLeftMouseDown: case NSEventTypeRightMouseDown:
         case NSEventTypeOtherMouseDown:
@@ -255,8 +271,8 @@ static void dispatch_event(id nsev) {
             break;
         case NSEventTypeScrollWheel:
             ev.type = SAPP_EVENTTYPE_MOUSE_SCROLL;
-            ev.scroll_x = (float)MSG(msg_double_t)(nsev, objc_sel("scrollingDeltaX"));
-            ev.scroll_y = (float)MSG(msg_double_t)(nsev, objc_sel("scrollingDeltaY"));
+            ev.scroll_x = (float)MSG_FPRET(msg_double_t)(nsev, objc_sel("scrollingDeltaX"));
+            ev.scroll_y = (float)MSG_FPRET(msg_double_t)(nsev, objc_sel("scrollingDeltaY"));
             if (MSG(msg_bool_t)(nsev, objc_sel("hasPreciseScrollingDeltas"))) {
                 ev.scroll_x *= 0.1f; ev.scroll_y *= 0.1f;
             }
@@ -272,13 +288,34 @@ static void dispatch_event(id nsev) {
                 id chars = MSG0(nsev, "characters");
                 const char* utf8 = chars ? objc_cstring(chars) : NULL;
                 uint32_t cp = utf8_first_codepoint(utf8);
-                if (cp >= 32 && cp != 127) {
+                if (cp >= 32 && cp != 127 && !(cp >= 0xF700 && cp <= 0xF8FF)) {
                     sapp_event cev = {0};
                     cev.type = SAPP_EVENTTYPE_CHAR;
                     cev.char_code = cp;
                     cev.key_repeat = ev.key_repeat;
                     cev.modifiers = ev.modifiers;
                     call_event(&cev);
+                }
+            }
+            break;
+        }
+        case NSEventTypeFlagsChanged: {
+            /* Modifier transitions: report the changed modifier as a key. */
+            uint64_t changed = flags ^ _prev_modifier_flags;
+            _prev_modifier_flags = flags;
+            struct { uint64_t flag; sapp_keycode key; } mods[] = {
+                { NSEventModifierFlagShift, SAPP_KEYCODE_LEFT_SHIFT },
+                { NSEventModifierFlagControl, SAPP_KEYCODE_LEFT_CONTROL },
+                { NSEventModifierFlagOption, SAPP_KEYCODE_LEFT_ALT },
+                { NSEventModifierFlagCommand, SAPP_KEYCODE_LEFT_SUPER },
+                { NSEventModifierFlagCapsLock, SAPP_KEYCODE_CAPS_LOCK },
+            };
+            for (unsigned i = 0; i < sizeof(mods)/sizeof(mods[0]); i++) {
+                if (changed & mods[i].flag) {
+                    ev.type = (flags & mods[i].flag)
+                        ? SAPP_EVENTTYPE_KEY_DOWN : SAPP_EVENTTYPE_KEY_UP;
+                    ev.key_code = mods[i].key;
+                    call_event(&ev);
                 }
             }
             break;
@@ -302,22 +339,46 @@ bool macos_sapp_high_dpi(void) { return _desc.high_dpi; }
 float macos_sapp_dpi_scale(void) { return _dpi_scale; }
 void macos_sapp_show_keyboard(bool show) { (void)show; }
 bool macos_sapp_keyboard_shown(void) { return false; }
-bool macos_sapp_is_fullscreen(void) { return false; }
+bool macos_sapp_is_fullscreen(void) {
+    if (!_window) return false;
+    uint64_t mask = MSG(msg_u64_t)(_window, objc_sel("styleMask"));
+    return (mask & NSWindowStyleMaskFullScreen) != 0;
+}
 void macos_sapp_toggle_fullscreen(void) {
     if (_window)
         MSG(msg_void_id_t)(
             _window, objc_sel("toggleFullScreen:"), NULL);
 }
 void macos_sapp_show_mouse(bool show) {
-    if (!_valid) return;
-    id cursor = objc_class("NSCursor");
-    MSGV(cursor, show ? "unhide" : "hide");
+    if (!_valid || show == _mouse_shown) return;
+    _mouse_shown = show;
+    MSGV(objc_class("NSCursor"), show ? "unhide" : "hide");
 }
-bool macos_sapp_mouse_shown(void) { return true; }
-void macos_sapp_lock_mouse(bool lock) { (void)lock; }
-bool macos_sapp_mouse_locked(void) { return false; }
-void macos_sapp_set_mouse_cursor(sapp_mouse_cursor cursor) { (void)cursor; }
-sapp_mouse_cursor macos_sapp_get_mouse_cursor(void) { return SAPP_MOUSECURSOR_DEFAULT; }
+bool macos_sapp_mouse_shown(void) { return _mouse_shown; }
+void macos_sapp_lock_mouse(bool lock) {
+    _mouse_locked = lock;
+    macos_sapp_show_mouse(!lock);
+}
+bool macos_sapp_mouse_locked(void) { return _mouse_locked; }
+void macos_sapp_set_mouse_cursor(sapp_mouse_cursor cursor) {
+    _cursor = cursor;
+    if (!_valid) return;
+    const char* sel = "arrowCursor";
+    switch (cursor) {
+        case SAPP_MOUSECURSOR_IBEAM: sel = "IBeamCursor"; break;
+        case SAPP_MOUSECURSOR_CROSSHAIR: sel = "crosshairCursor"; break;
+        case SAPP_MOUSECURSOR_POINTING_HAND: sel = "pointingHandCursor"; break;
+        case SAPP_MOUSECURSOR_RESIZE_EW: sel = "resizeLeftRightCursor"; break;
+        case SAPP_MOUSECURSOR_RESIZE_NS: sel = "resizeUpDownCursor"; break;
+        case SAPP_MOUSECURSOR_RESIZE_NWSE: case SAPP_MOUSECURSOR_RESIZE_NESW:
+            sel = "crosshairCursor"; break;
+        case SAPP_MOUSECURSOR_NOT_ALLOWED: sel = "operationNotAllowedCursor"; break;
+        default: break;
+    }
+    id c = MSG0(objc_class("NSCursor"), sel);
+    if (c) MSGV(c, "set");
+}
+sapp_mouse_cursor macos_sapp_get_mouse_cursor(void) { return _cursor; }
 void* macos_sapp_userdata(void) { return _desc.user_data; }
 sapp_desc macos_sapp_query_desc(void) { return _desc; }
 void macos_sapp_request_quit(void) { _quit_requested = true; }
@@ -436,6 +497,8 @@ void macos_sapp_run(const sapp_desc* desc) {
         NSOpenGLPFAAlphaSize, 8,
         NSOpenGLPFADepthSize, 24,
         NSOpenGLPFAStencilSize, 8,
+        NSOpenGLPFASampleBuffers, (uint32_t)(_desc.sample_count > 1 ? 1 : 0),
+        NSOpenGLPFASamples, (uint32_t)(_desc.sample_count > 1 ? _desc.sample_count : 0),
         0
     };
     id pf_alloc = MSG0(objc_class("NSOpenGLPixelFormat"), "alloc");
@@ -494,10 +557,13 @@ void macos_sapp_run(const sapp_desc* desc) {
         if (_quit_requested) {
             sapp_event ev = {0};
             ev.type = SAPP_EVENTTYPE_QUIT_REQUESTED;
-            _quit_requested = false;
+            /* Sentinel: stays true unless the handler calls
+               sapp_cancel_quit(), which clears it. */
             call_event(&ev);
-            if (!_quit_requested) break; /* not cancelled */
-            _quit_requested = false;
+            if (_quit_requested) {
+                MSGV(frame_pool, "drain");
+                break;
+            }
         }
 
         double t = now_seconds();

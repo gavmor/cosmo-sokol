@@ -53,15 +53,17 @@ void init(void) {
     };
 }
 
+static long frame_count = 0;
+
 void frame(void) {
     /* Headless smoke tests (CI): COSMO_SOKOL_FRAMES=N quits after N frames. */
     static long frame_limit = -1;
-    static long frame_count = 0;
+    frame_count++;
     if (frame_limit < 0) {
         const char* env = getenv("COSMO_SOKOL_FRAMES");
         frame_limit = env ? atol(env) : 0;
     }
-    if (frame_limit > 0 && ++frame_count >= frame_limit) {
+    if (frame_limit > 0 && frame_count >= frame_limit) {
         printf("cosmo-sokol: %ld frames\n", frame_count);
         sapp_request_quit();
     }
@@ -137,4 +139,15 @@ int main(int argc, char* argv[]) {
     };
 
     sapp_run(&app);
+
+    /* Smoke tests: a frame limit that was never reached (e.g. backend
+       startup failure) must fail, not exit 0. */
+    const char* env = getenv("COSMO_SOKOL_FRAMES");
+    long limit = env ? atol(env) : 0;
+    if (limit > 0 && frame_count < limit) {
+        fprintf(stderr, "cosmo-sokol: only %ld of %ld frames ran\n",
+                frame_count, limit);
+        return 1;
+    }
+    return 0;
 }

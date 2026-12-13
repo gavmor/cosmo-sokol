@@ -788,7 +788,10 @@ static void load_gl_shims(void) {
         /* BSDs keep X11/GL outside the default loader path. */
         if (!libgl) libgl = cosmo_dlopen("/usr/local/lib/libGL.so", RTLD_NOW | RTLD_GLOBAL);
         if (!libgl) libgl = cosmo_dlopen("/usr/X11R6/lib/libGL.so", RTLD_NOW | RTLD_GLOBAL);
+        if (!libgl) libgl = cosmo_dlopen("/usr/local/lib/libGL.so.1", RTLD_NOW | RTLD_GLOBAL);
+        if (!libgl) libgl = cosmo_dlopen("/usr/X11R6/lib/libGL.so.1", RTLD_NOW | RTLD_GLOBAL);
     }
+    if (!libgl) return; /* no GL: leave procs NULL rather than crash in dlsym */
     proc_glAccum = cosmo_dltramp(cosmo_dlsym(libgl, "glAccum"));
     proc_glActiveTexture = cosmo_dltramp(cosmo_dlsym(libgl, "glActiveTexture"));
     proc_glAlphaFunc = cosmo_dltramp(cosmo_dlsym(libgl, "glAlphaFunc"));

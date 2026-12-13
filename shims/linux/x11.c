@@ -81,6 +81,11 @@ static int (*proc_XISelectEvents)(Display* dpy, Window win, XIEventMask* masks, 
 static void load_X11_procs(void) {
     libX11 = cosmo_dlopen("libX11.so.6", RTLD_NOW | RTLD_GLOBAL);
     if (!libX11) libX11 = cosmo_dlopen("libX11.so", RTLD_NOW | RTLD_GLOBAL);
+    /* BSDs: versioned sonames outside the default loader path. */
+    if (!libX11) libX11 = cosmo_dlopen("/usr/local/lib/libX11.so.7", RTLD_NOW | RTLD_GLOBAL);
+    if (!libX11) libX11 = cosmo_dlopen("/usr/local/lib/libX11.so", RTLD_NOW | RTLD_GLOBAL);
+    if (!libX11) libX11 = cosmo_dlopen("/usr/X11R6/lib/libX11.so.7", RTLD_NOW | RTLD_GLOBAL);
+    if (!libX11) libX11 = cosmo_dlopen("/usr/X11R6/lib/libX11.so", RTLD_NOW | RTLD_GLOBAL);
     proc_XOpenDisplay = cosmo_dltramp(cosmo_dlsym(libX11, "XOpenDisplay"));
     assert(proc_XOpenDisplay != NULL && "Could not load XOpenDisplay");
     proc_XCloseDisplay = cosmo_dltramp(cosmo_dlsym(libX11, "XCloseDisplay"));

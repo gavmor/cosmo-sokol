@@ -16,7 +16,7 @@ FLAGS="-I deps/sokol \
 
 LINUX_FLAGS="${FLAGS} -Ishims/linux"
 WIN32_FLAGS="${FLAGS} -Ishims/win32 -I ${COSMO_HOME}/include/libc/nt"
-MACOS_FLAGS="${FLAGS} -Ishims/macos"
+MACOS_FLAGS="${FLAGS} -Ishims/macos -Ishims/linux"
 
 # Use separate build directory to avoid conflicts with Dear ImGui build
 BUILD_DIR=".build-nk"
