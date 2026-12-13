@@ -555,6 +555,8 @@ void macos_sapp_run(const sapp_desc* desc) {
         while (pumped++ < 1000 && (nsev = MSG(msg_next_event_t)(
                     _app, objc_sel("nextEventMatchingMask:untilDate:inMode:dequeue:"),
                     UINT64_MAX, distant_past, runloop_mode, 1)) != NULL) {
+            if (_frame_count < 3)
+                fprintf(stderr, "cosmo-sokol macos: event %d\n", pumped);
             dispatch_event(nsev);
         }
         update_size(true);
@@ -578,7 +580,7 @@ void macos_sapp_run(const sapp_desc* desc) {
         else if (_desc.frame_cb) _desc.frame_cb();
         MSGV(_glctx, "flushBuffer");
         _frame_count++;
-        if (_frame_count % 20 == 0)
+        if (_frame_count <= 3 || _frame_count % 20 == 0)
             fprintf(stderr, "cosmo-sokol macos: frame %llu\n",
                     (unsigned long long)_frame_count);
         MSGV(frame_pool, "drain");
