@@ -77,20 +77,22 @@ int objc_init(void) {
     LOAD_SYM(libobjc, objc_getAssociatedObject);
     LOAD_SYM(libobjc, objc_setAssociatedObject);
 
-    /* objc_msgSend_fpret is the same as objc_msgSend on arm64, different on x86_64 */
-    objc_msgSend_fpret_fn = (objc_msgSend_fpret_t)cosmo_dltramp(
-        cosmo_dlsym(libobjc, "objc_msgSend_fpret"));
-    if (!objc_msgSend_fpret_fn) {
-        /* Fallback to regular objc_msgSend for arm64 */
+    /* stret/fpret are x86_64-only entry points. On arm64 the symbols
+       may resolve but must not be called: structs and floats return in
+       registers via plain objc_msgSend. Gate on architecture, not on
+       symbol presence (verified: calling stret hangs arm64 CI). */
+    if (IsAarch64()) {
         objc_msgSend_fpret_fn = (objc_msgSend_fpret_t)objc_msgSend_fn;
-    }
-
-    /* objc_msgSend_stret is only needed on x86_64 for struct returns */
-    objc_msgSend_stret_fn = (objc_msgSend_stret_t)cosmo_dltramp(
-        cosmo_dlsym(libobjc, "objc_msgSend_stret"));
-    if (!objc_msgSend_stret_fn) {
-        /* arm64 returns structs in registers: plain objc_msgSend. */
         objc_msgSend_stret_fn = (objc_msgSend_stret_t)objc_msgSend_fn;
+    } else {
+        objc_msgSend_fpret_fn = (objc_msgSend_fpret_t)cosmo_dltramp(
+            cosmo_dlsym(libobjc, "objc_msgSend_fpret"));
+        if (!objc_msgSend_fpret_fn)
+            objc_msgSend_fpret_fn = (objc_msgSend_fpret_t)objc_msgSend_fn;
+        objc_msgSend_stret_fn = (objc_msgSend_stret_t)cosmo_dltramp(
+            cosmo_dlsym(libobjc, "objc_msgSend_stret"));
+        if (!objc_msgSend_stret_fn)
+            objc_msgSend_stret_fn = (objc_msgSend_stret_t)objc_msgSend_fn;
     }
 
     initialized = true;
