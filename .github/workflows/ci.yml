@@ -34,6 +34,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: cosmo-sokol }
+      - name: Mesa llvmpipe (runner GPU lacks WGL_ARB_pixel_format)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/pal1000/mesa-dist-win/releases/download/24.3.4/mesa3d-24.3.4-release-msvc.7z -OutFile mesa.7z
+          7z x mesa.7z -omesa | Out-Null
+          Copy-Item mesa\x64\opengl32.dll, mesa\x64\libgallium_wgl.dll .
       - name: Windows smoke
         shell: pwsh
         run: |
