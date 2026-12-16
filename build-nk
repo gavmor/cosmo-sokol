@@ -1,12 +1,8 @@
 #!/bin/sh -e
 # build-nk - Build cosmo-sokol with Nuklear (no C++ required)
 
-if ! command -v cosmocc > /dev/null; then
-    echo "cosmocc not found. Add cosmopolitan/bin to PATH."
-    exit 1
-fi
-
-COSMO_HOME=$(dirname $(dirname $(which cosmocc)))
+. scripts/cosmocc-env
+COSMO_HOME=$COSMOCC
 
 FLAGS="-I deps/sokol \
     -I deps/nuklear \
