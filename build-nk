@@ -1,12 +1,8 @@
 #!/bin/sh -e
 # build-nk - Build cosmo-sokol with Nuklear (no C++ required)
 
-if ! command -v cosmocc > /dev/null; then
-    echo "cosmocc not found. Add cosmopolitan/bin to PATH."
-    exit 1
-fi
-
-COSMO_HOME=$(dirname $(dirname $(which cosmocc)))
+. scripts/cosmocc-env
+COSMO_HOME=$COSMOCC
 
 FLAGS="-I deps/sokol \
     -I deps/nuklear \
@@ -15,7 +11,9 @@ FLAGS="-I deps/sokol \
     -Wall"
 
 LINUX_FLAGS="${FLAGS} -Ishims/linux"
-WIN32_FLAGS="${FLAGS} -Ishims/win32 -I ${COSMO_HOME}/include/libc/nt"
+# cosmocc 5.0.0 defines struct NtSidIdentifierAuthority twice in libc/nt/struct/sid.h. C23 permits
+# an identical second definition, older C modes do not.
+WIN32_FLAGS="${FLAGS} -Ishims/win32 -I ${COSMO_HOME}/include/libc/nt -std=gnu23"
 MACOS_FLAGS="${FLAGS} -Ishims/macos -Ishims/linux"
 
 # Use separate build directory to avoid conflicts with Dear ImGui build
@@ -43,6 +41,10 @@ compile shims/sokol/sokol_cosmo.c ${FLAGS}
 # Linux system shims (X11, OpenGL)
 compile shims/linux/gl.c ${LINUX_FLAGS}
 compile shims/linux/x11.c ${LINUX_FLAGS}
+
+# Patched cosmo_dlopen(), see the note in the file. C23 is what Cosmopolitan builds itself with.
+compile shims/cosmo/dlopen.c ${FLAGS} -std=gnu23
+compile shims/cosmo/foreign_tramp.S
 
 # Windows specific
 compile nvapi/nvapi.c ${WIN32_FLAGS}

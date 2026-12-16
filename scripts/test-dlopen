@@ -1,0 +1,10 @@
+#!/bin/sh
+# Builds and runs test/dlopen_test.c with the patched cosmo_dlopen(). Run it from the repository root.
+set -e
+. scripts/cosmocc-env
+export BUILD_DIR=.build-test
+scripts/compile shims/cosmo/dlopen.c -mcosmo -std=gnu23
+scripts/compile shims/cosmo/foreign_tramp.S
+cosmocc -mcosmo -O2 -o "$BUILD_DIR/dlopen_test" test/dlopen_test.c \
+    "$BUILD_DIR/shims/cosmo/dlopen.o" "$BUILD_DIR/shims/cosmo/foreign_tramp.o"
+sh "$BUILD_DIR/dlopen_test"

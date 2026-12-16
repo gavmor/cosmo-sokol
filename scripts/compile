@@ -21,7 +21,7 @@ BUILD_DIR="${BUILD_DIR:-.build}"
 # Determine output path
 BASENAME=$(basename "$SRC")
 DIRNAME=$(dirname "$SRC")
-OBJ="${BUILD_DIR}/${DIRNAME}/${BASENAME%.c*}.o"
+OBJ="${BUILD_DIR}/${DIRNAME}/${BASENAME%.[cS]*}.o"
 
 # Create output directory
 mkdir -p "$(dirname "$OBJ")"
@@ -55,5 +55,17 @@ needs_build() {
 }
 
 if needs_build; then
-    $CC -c $FLAGS -MMD -MF "$DEP" -o "$OBJ" "$SRC"
+    case "$SRC" in
+        *.S)
+            # cosmocc takes no assembly, so assemble once per processor. At link time cosmocc
+            # looks for the AArch64 object in .aarch64/ next to the x86-64 one.
+            mkdir -p "$(dirname "$OBJ")/.aarch64"
+            AFLAGS="-D_COSMO_SOURCE -include libc/integral/normalize.inc"
+            aarch64-unknown-cosmo-cc $AFLAGS -c -o "$(dirname "$OBJ")/.aarch64/$(basename "$OBJ")" "$SRC"
+            x86_64-unknown-cosmo-cc $AFLAGS -c -MMD -MF "$DEP" -o "$OBJ" "$SRC"
+            ;;
+        *)
+            $CC -c $FLAGS -MMD -MF "$DEP" -o "$OBJ" "$SRC"
+            ;;
+    esac
 fi

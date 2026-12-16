@@ -1,0 +1,7 @@
+. ./cosmocc.mk
+COSMOCC="${COSMOCC:-.cosmocc/$COSMOCC_VERSION}"
+[ -x "$COSMOCC/bin/cosmocc" ] || sh scripts/download-cosmocc.sh "$COSMOCC" "$COSMOCC_VERSION" "$COSMOCC_SHA256" || exit 1
+COSMOCC=$(cd "$COSMOCC" && pwd)
+"$COSMOCC/bin/cosmocc" --version | grep -qF "(GCC) $COSMOCC_GCC" || { echo "$COSMOCC/bin/cosmocc is not cosmocc $COSMOCC_VERSION; unset COSMOCC to use scripts/download-cosmocc.sh"; exit 1; }
+PATH="$COSMOCC/bin:$PATH"
+export COSMOCC PATH

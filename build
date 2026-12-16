@@ -1,24 +1,21 @@
 #!/bin/sh -e
 
-if ! command -v cosmocc > /dev/null
-then
-	echo "You need to add cosmopolitan toolchain to your path:"
-	echo "export PATH=\$PATH:<path-to-cosmopolitan>/bin"
-	exit 1
-fi
-
-COSMO_HOME=$(dirname $(dirname $(which cosmocc)))
+. scripts/cosmocc-env
+COSMO_HOME=$COSMOCC
 
 FLAGS="-I deps/sokol \
 	-I deps/cimgui \
 	-mcosmo \
 	-mtiny \
 	-Wall \
+	-Wunused-but-set-variable=1 \
 	-Werror"
 
 LINUX_FLAGS="${FLAGS} -Ishims/linux"
 
-WIN32_FLAGS="${FLAGS} -Ishims/win32 -I ${COSMO_HOME}/include/libc/nt"
+# cosmocc 5.0.0 defines struct NtSidIdentifierAuthority twice in libc/nt/struct/sid.h. C23 permits
+# an identical second definition, older C modes do not.
+WIN32_FLAGS="${FLAGS} -Ishims/win32 -I ${COSMO_HOME}/include/libc/nt -std=gnu23"
 
 # macOS: Cocoa/OpenGL via Objective-C runtime (shims/macos), GL headers from shims/linux
 MACOS_FLAGS="${FLAGS} -Ishims/macos -Ishims/linux"
@@ -53,6 +50,10 @@ compile deps/cimgui/imgui/imgui_widgets.cpp ${FLAGS}
 # Linux system shims (X11, OpenGL)
 compile shims/linux/gl.c ${LINUX_FLAGS}
 compile shims/linux/x11.c ${LINUX_FLAGS}
+
+# Patched cosmo_dlopen(), see the note in the file. C23 is what Cosmopolitan builds itself with.
+compile shims/cosmo/dlopen.c ${FLAGS} -std=gnu23
+compile shims/cosmo/foreign_tramp.S
 
 # Windows specific
 compile nvapi/nvapi.c ${WIN32_FLAGS}

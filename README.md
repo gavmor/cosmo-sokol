@@ -6,9 +6,9 @@ Sample sokol+dearimgui application compiled with [cosmopolitan toolchain](https:
 
 ## Build instruction
 
-Download cosmocc at: https://github.com/jart/cosmopolitan/releases.
-At least v3.9.5 is required.
-With cosmocc in your PATH, run `./build`.
+Run `./build`. It uses cosmocc 5.0.0 from `.cosmocc/5.0.0`, which it fetches with
+`scripts/download-cosmocc.sh` and checks against the sha256 in [`cosmocc.mk`](cosmocc.mk).
+To use another copy of cosmocc 5.0.0, set `COSMOCC` to its directory.
 
 Then run `bin/cosmo-sokol`.
 
@@ -24,7 +24,7 @@ CI builds the demo and smoke-tests it for 60 frames on Linux (Xvfb), macOS and W
 2. Run the Objective-C runtime wrapper test:
 
    ```sh
-   cosmocc -mcosmo -Wall -Werror -I shims/macos -o bin/test_objc_runtime.com \
+   .cosmocc/5.0.0/bin/cosmocc -mcosmo -Wall -Werror -I shims/macos -o bin/test_objc_runtime.com \
      shims/macos/test_objc_runtime.c shims/macos/objc_runtime.c
    sh bin/test_objc_runtime.com
    ```
