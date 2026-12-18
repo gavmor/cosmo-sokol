@@ -42,9 +42,6 @@ compile shims/sokol/sokol_cosmo.c ${FLAGS}
 compile shims/linux/gl.c ${LINUX_FLAGS}
 compile shims/linux/x11.c ${LINUX_FLAGS}
 
-# Patched cosmo_dlopen(), see the note in the file. C23 is what Cosmopolitan builds itself with.
-compile shims/cosmo/dlopen.c ${FLAGS} -std=gnu23
-compile shims/cosmo/foreign_tramp.S
 
 # Windows specific
 compile nvapi/nvapi.c ${WIN32_FLAGS}
